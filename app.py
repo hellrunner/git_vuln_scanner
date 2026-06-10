@@ -17,6 +17,11 @@ def load_classifier():
     from ml_model import VulnerabilityClassifier
     return VulnerabilityClassifier()
 
+@st.cache_resource
+def load_anomaly_detector():
+    from ml_model import AnomalyDetector
+    return AnomalyDetector()
+
 with st.sidebar:
     st.markdown("### Фильтры")
 
@@ -99,6 +104,11 @@ if scan_btn and repo_url:
             finding.severity = ml_label
             finding.severity_score = {"Critical": 4, "High": 3, "Medium": 2, "Low": 1, "Info": 0}.get(ml_label, 0)
 
+        anomaly_detector = load_anomaly_detector()
+        anomaly_flags = anomaly_detector.flag_batch(scan_result.findings)
+        for finding, is_anomaly in zip(scan_result.findings, anomaly_flags):
+            finding.is_anomaly = is_anomaly
+
     st.session_state["scan_result"] = scan_result
     st.session_state["classifier"] = classifier
 elif scan_btn and not repo_url:
@@ -150,7 +160,8 @@ if "scan_result" in st.session_state:
             with st.expander(f"{emoji} {sev} — {len(sev_findings)} шт.", expanded=(sev in ["Critical", "High"])):
                 for f in sev_findings:
                     cat_icon = CATEGORY_EMOJI.get(f.category, "")
-                    st.markdown(f"**{f.name}** {cat_icon}  \n`{f.file_path}` · строка {f.line_number}")
+                    anomaly_badge = " ⚠️ `аномалия`" if getattr(f, "is_anomaly", False) else ""
+                    st.markdown(f"**{f.name}** {cat_icon}{anomaly_badge}  \n`{f.file_path}` · строка {f.line_number}")
                     st.code(f.line_content, language="text")
                     st.markdown(f"_{f.description}_")
                     st.markdown(f"**Как исправить:** {f.fix}")
@@ -162,6 +173,7 @@ if "scan_result" in st.session_state:
         table_data = pd.DataFrame([{
             "Severity": f.severity, "Тип": f.name, "Файл": f.file_path,
             "Строка": f.line_number, "Категория": f.category,
+            "Аномалия": "⚠️" if getattr(f, "is_anomaly", False) else "",
         } for f in findings])
         st.dataframe(table_data, use_container_width=True, hide_index=True)
 

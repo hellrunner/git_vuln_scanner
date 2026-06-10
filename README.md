@@ -12,6 +12,7 @@
 - SQL-инъекции и shell-инъекции
 - Слабая криптография (MD5, SHA1)
 - Debug-режим в production
+- Malware и backdoors (reverse shell и т.д.)
 
 ## Как работает
 
